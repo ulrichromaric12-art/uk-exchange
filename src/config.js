@@ -1,9 +1,8 @@
 /**
- * Numéro WhatsApp du support, au format international, chiffres seuls, sans + ni espaces.
- * Exemple : "2250701020304".
- * Laisser vide tant que le numéro réel n'est pas connu : le lien reste alors désactivé.
+ * Numéro WhatsApp du support, format international, chiffres seuls, sans + ni espaces.
+ * wa.me attend cette forme : https://wa.me/2250778790548
  */
-export const WHATSAPP_NUMBER = "";
+export const WHATSAPP_NUMBER = "2250778790548";
 
 export const WHATSAPP_LINK = /^\d{8,15}$/.test(WHATSAPP_NUMBER)
   ? `https://wa.me/${WHATSAPP_NUMBER}`

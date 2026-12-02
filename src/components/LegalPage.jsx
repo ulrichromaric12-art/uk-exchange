@@ -68,7 +68,7 @@ function Privacy() {
       </p>
       {WHATSAPP_LINK ? (
         <p>
-          Support WhatsApp : <a href={WHATSAPP_LINK}>ouvrir la conversation</a>.
+          Support WhatsApp : <a href={WHATSAPP_LINK} target="_blank" rel="noopener noreferrer">ouvrir la conversation</a>.
         </p>
       ) : null}
       <h2>Public concerné</h2>
