@@ -1,0 +1,97 @@
+export const ITUNES_COUNTRIES = [
+  { code: "US", name: "États-Unis", flag: "🇺🇸", currency: "USD", symbol: "$", denominations: [10, 15, 25, 50, 100, 200] },
+  { code: "GB", name: "Royaume-Uni", flag: "🇬🇧", currency: "GBP", symbol: "£", denominations: [10, 15, 25, 50, 100] },
+  { code: "EU", name: "Zone Euro", flag: "🇪🇺", currency: "EUR", symbol: "€", denominations: [10, 15, 25, 50, 100, 150] },
+  { code: "CA", name: "Canada", flag: "🇨🇦", currency: "CAD", symbol: "CA$", denominations: [10, 15, 25, 50, 100] },
+  { code: "AU", name: "Australie", flag: "🇦🇺", currency: "AUD", symbol: "A$", denominations: [10, 20, 30, 50, 100] },
+  { code: "JP", name: "Japon", flag: "🇯🇵", currency: "JPY", symbol: "¥", denominations: [1500, 3000, 5000, 10000, 15000] },
+  { code: "FR", name: "France", flag: "🇫🇷", currency: "EUR", symbol: "€", denominations: [10, 15, 25, 50, 100] },
+  { code: "DE", name: "Allemagne", flag: "🇩🇪", currency: "EUR", symbol: "€", denominations: [10, 15, 25, 50, 100] },
+  { code: "IT", name: "Italie", flag: "🇮🇹", currency: "EUR", symbol: "€", denominations: [10, 15, 25, 50, 100] },
+  { code: "ES", name: "Espagne", flag: "🇪🇸", currency: "EUR", symbol: "€", denominations: [10, 15, 25, 50, 100] },
+  { code: "BR", name: "Brésil", flag: "🇧🇷", currency: "BRL", symbol: "R$", denominations: [15, 25, 50, 100, 150] },
+  { code: "MX", name: "Mexique", flag: "🇲🇽", currency: "MXN", symbol: "MX$", denominations: [100, 200, 300, 500, 1000] },
+  { code: "IN", name: "Inde", flag: "🇮🇳", currency: "INR", symbol: "₹", denominations: [400, 800, 1500, 3000, 6000] },
+  { code: "SA", name: "Arabie Saoudite", flag: "🇸🇦", currency: "SAR", symbol: "SAR", denominations: [25, 50, 100, 200] },
+  { code: "AE", name: "Émirats Arabes", flag: "🇦🇪", currency: "AED", symbol: "AED", denominations: [25, 50, 100, 200] },
+  { code: "TR", name: "Turquie", flag: "🇹🇷", currency: "TRY", symbol: "₺", denominations: [25, 50, 100, 250] },
+  { code: "RU", name: "Russie", flag: "🇷🇺", currency: "RUB", symbol: "₽", denominations: [300, 500, 1000, 1500, 3000] },
+  { code: "KR", name: "Corée du Sud", flag: "🇰🇷", currency: "KRW", symbol: "₩", denominations: [15000, 30000, 50000, 100000] },
+  { code: "HK", name: "Hong Kong", flag: "🇭🇰", currency: "HKD", symbol: "HK$", denominations: [100, 150, 250, 500] },
+  { code: "SG", name: "Singapour", flag: "🇸🇬", currency: "SGD", symbol: "S$", denominations: [15, 30, 50, 100] },
+  { code: "NZ", name: "Nouvelle-Zélande", flag: "🇳🇿", currency: "NZD", symbol: "NZ$", denominations: [15, 25, 50, 100] },
+  { code: "CH", name: "Suisse", flag: "🇨🇭", currency: "CHF", symbol: "CHF", denominations: [10, 20, 30, 50, 100] },
+  { code: "SE", name: "Suède", flag: "🇸🇪", currency: "SEK", symbol: "kr", denominations: [100, 150, 250, 500] },
+  { code: "NO", name: "Norvège", flag: "🇳🇴", currency: "NOK", symbol: "kr", denominations: [100, 150, 250, 500] },
+  { code: "DK", name: "Danemark", flag: "🇩🇰", currency: "DKK", symbol: "kr", denominations: [75, 100, 150, 300] },
+  { code: "ZA", name: "Afrique du Sud", flag: "🇿🇦", currency: "ZAR", symbol: "R", denominations: [50, 100, 200, 350] },
+  { code: "NG", name: "Nigeria", flag: "🇳🇬", currency: "NGN", symbol: "₦", denominations: [1000, 2000, 5000, 10000] },
+  { code: "EG", name: "Égypte", flag: "🇪🇬", currency: "EGP", symbol: "EGP", denominations: [30, 50, 100, 200] },
+  { code: "PH", name: "Philippines", flag: "🇵🇭", currency: "PHP", symbol: "₱", denominations: [150, 300, 600, 1500] },
+  { code: "TH", name: "Thaïlande", flag: "🇹🇭", currency: "THB", symbol: "฿", denominations: [150, 300, 600, 1200] },
+  { code: "MY", name: "Malaisie", flag: "🇲🇾", currency: "MYR", symbol: "RM", denominations: [15, 30, 50, 100] },
+  { code: "ID", name: "Indonésie", flag: "🇮🇩", currency: "IDR", symbol: "Rp", denominations: [50000, 100000, 150000, 300000] },
+  { code: "PL", name: "Pologne", flag: "🇵🇱", currency: "PLN", symbol: "zł", denominations: [20, 40, 80, 160] },
+  { code: "NL", name: "Pays-Bas", flag: "🇳🇱", currency: "EUR", symbol: "€", denominations: [10, 15, 25, 50, 100] },
+  { code: "BE", name: "Belgique", flag: "🇧🇪", currency: "EUR", symbol: "€", denominations: [10, 15, 25, 50, 100] },
+  { code: "PT", name: "Portugal", flag: "🇵🇹", currency: "EUR", symbol: "€", denominations: [10, 15, 25, 50, 100] },
+];
+
+export const STEAM_COUNTRIES = [
+  { code: "US", name: "États-Unis", flag: "🇺🇸", currency: "USD", symbol: "$", denominations: [5, 10, 20, 25, 50, 100] },
+  { code: "EU", name: "Zone Euro", flag: "🇪🇺", currency: "EUR", symbol: "€", denominations: [5, 10, 20, 25, 50, 100] },
+  { code: "GB", name: "Royaume-Uni", flag: "🇬🇧", currency: "GBP", symbol: "£", denominations: [5, 10, 20, 50, 100] },
+  { code: "BR", name: "Brésil", flag: "🇧🇷", currency: "BRL", symbol: "R$", denominations: [10, 25, 40, 50, 100, 150] },
+  { code: "TR", name: "Turquie", flag: "🇹🇷", currency: "TRY", symbol: "₺", denominations: [25, 50, 100, 150, 250] },
+  { code: "CA", name: "Canada", flag: "🇨🇦", currency: "CAD", symbol: "CA$", denominations: [5, 10, 20, 25, 50, 100] },
+  { code: "AU", name: "Australie", flag: "🇦🇺", currency: "AUD", symbol: "A$", denominations: [5, 10, 20, 50, 100] },
+  { code: "IN", name: "Inde", flag: "🇮🇳", currency: "INR", symbol: "₹", denominations: [100, 250, 500, 1000] },
+  { code: "AR", name: "Argentine", flag: "🇦🇷", currency: "ARS", symbol: "ARS$", denominations: [200, 500, 1000, 2000] },
+  { code: "MX", name: "Mexique", flag: "🇲🇽", currency: "MXN", symbol: "MX$", denominations: [50, 100, 200, 300, 500] },
+  { code: "RU", name: "Russie", flag: "🇷🇺", currency: "RUB", symbol: "₽", denominations: [100, 250, 500, 1000, 2000] },
+  { code: "JP", name: "Japon", flag: "🇯🇵", currency: "JPY", symbol: "¥", denominations: [1000, 2000, 3000, 5000, 10000] },
+  { code: "KR", name: "Corée du Sud", flag: "🇰🇷", currency: "KRW", symbol: "₩", denominations: [10000, 25000, 50000] },
+  { code: "HK", name: "Hong Kong", flag: "🇭🇰", currency: "HKD", symbol: "HK$", denominations: [50, 100, 150, 300, 500] },
+  { code: "SG", name: "Singapour", flag: "🇸🇬", currency: "SGD", symbol: "S$", denominations: [10, 20, 30, 50, 100] },
+  { code: "MY", name: "Malaisie", flag: "🇲🇾", currency: "MYR", symbol: "RM", denominations: [10, 20, 30, 50, 100] },
+  { code: "TH", name: "Thaïlande", flag: "🇹🇭", currency: "THB", symbol: "฿", denominations: [100, 200, 300, 500, 1000] },
+  { code: "ID", name: "Indonésie", flag: "🇮🇩", currency: "IDR", symbol: "Rp", denominations: [20000, 50000, 100000, 200000] },
+  { code: "PH", name: "Philippines", flag: "🇵🇭", currency: "PHP", symbol: "₱", denominations: [100, 250, 500, 1000] },
+  { code: "PL", name: "Pologne", flag: "🇵🇱", currency: "PLN", symbol: "zł", denominations: [10, 25, 50, 100, 200] },
+  { code: "UA", name: "Ukraine", flag: "🇺🇦", currency: "UAH", symbol: "₴", denominations: [100, 200, 500, 1000] },
+  { code: "CL", name: "Chili", flag: "🇨🇱", currency: "CLP", symbol: "CLP$", denominations: [1000, 2500, 5000, 10000] },
+  { code: "CO", name: "Colombie", flag: "🇨🇴", currency: "COP", symbol: "COP$", denominations: [10000, 20000, 50000] },
+  { code: "PE", name: "Pérou", flag: "🇵🇪", currency: "PEN", symbol: "S/", denominations: [10, 25, 50, 100] },
+  { code: "IL", name: "Israël", flag: "🇮🇱", currency: "ILS", symbol: "₪", denominations: [20, 50, 100, 200] },
+  { code: "ZA", name: "Afrique du Sud", flag: "🇿🇦", currency: "ZAR", symbol: "R", denominations: [50, 100, 200, 500] },
+  { code: "AE", name: "Émirats Arabes", flag: "🇦🇪", currency: "AED", symbol: "AED", denominations: [20, 50, 100, 200] },
+  { code: "SA", name: "Arabie Saoudite", flag: "🇸🇦", currency: "SAR", symbol: "SAR", denominations: [15, 25, 50, 100] },
+  { code: "NZ", name: "Nouvelle-Zélande", flag: "🇳🇿", currency: "NZD", symbol: "NZ$", denominations: [5, 10, 20, 50, 100] },
+  { code: "CH", name: "Suisse", flag: "🇨🇭", currency: "CHF", symbol: "CHF", denominations: [5, 10, 20, 50, 100] },
+];
+
+export const OTHER_PRODUCTS = [
+  { id: "pcs", name: "PCS", currency: "EUR", symbol: "€", denominations: [10, 20, 25, 50, 100, 150, 175, 200, 250] },
+  { id: "transcash", name: "Transcash", currency: "EUR", symbol: "€", denominations: [20, 50, 100, 150, 200, 250, 300] },
+];
+
+export const PAYMENT_METHODS = [
+  { id: "orange", name: "Orange Money", icon: "🟠" },
+  { id: "mtn", name: "MTN MoMo", icon: "🟡" },
+  { id: "wave", name: "Wave", icon: "🌊" },
+  { id: "moov", name: "Moov Money", icon: "🔵" },
+  { id: "paypal", name: "PayPal", icon: "🅿️" },
+];
+
+const itunesRates = Object.fromEntries(ITUNES_COUNTRIES.map((country) => [country.code, 400]));
+const steamRates = Object.fromEntries(STEAM_COUNTRIES.map((country) => [country.code, country.code === "EU" || country.code === "GB" ? 400 : 300]));
+
+export const DEFAULT_RATES = {
+  itunes: itunesRates,
+  steam: steamRates,
+  pcs: { EUR: 520 },
+  transcash: { EUR: 560 },
+  // Taux F CFA pour 1 $, renseigné par l'admin. 560 sert seulement s'il n'y a rien en base.
+  usd: null,
+  btc: null,
+};

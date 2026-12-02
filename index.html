@@ -2,24 +2,26 @@
 <html lang="fr">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>UK Exchange</title>
-    <link rel="manifest" href="/manifest.json" />
-    <meta name="theme-color" content="#F5C842" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta
+      name="description"
+      content="Vendez vos cartes cadeaux iTunes, Steam, PCS, Transcash et vos cryptomonnaies contre des francs CFA (XOF), reçus par Mobile Money ou PayPal."
+    />
+    <meta name="theme-color" content="#07070F" />
+    <meta name="color-scheme" content="dark" />
+    <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="UK Exchange" />
-    <link rel="apple-touch-icon" href="/IMG_2983.png" />
+    <title>UK Exchange — Vendez vos cartes et cryptos en XOF</title>
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.json" />
   </head>
   <body>
     <div id="root"></div>
+    <noscript>Activez JavaScript pour utiliser UK Exchange.</noscript>
     <script type="module" src="/src/main.jsx"></script>
-    <script>
-      if ('serviceWorker' in navigator) {
-        window.addEventListener('load', () => {
-          navigator.serviceWorker.register('/sw.js');
-        });
-      }
-    </script>
   </body>
 </html>
