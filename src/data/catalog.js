@@ -91,10 +91,7 @@ export const DEFAULT_RATES = {
   steam: steamRates,
   pcs: { EUR: 520 },
   transcash: { EUR: 560 },
-  // null : l'ancien 300 était un taux XOF/USD, inutilisable comme prix d'un bitcoin.
+  // Taux F CFA pour 1 $, renseigné par l'admin. 560 sert seulement s'il n'y a rien en base.
+  usd: null,
   btc: null,
-  usdt: 550,
-  eth: 750000,
-  sol: 28000,
-  doge: 30,
 };

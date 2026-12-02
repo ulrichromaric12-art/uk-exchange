@@ -2,13 +2,10 @@ import { useCallback, useEffect, useState } from "react";
 import { ITUNES_COUNTRIES, STEAM_COUNTRIES } from "../data/catalog.js";
 import { supabase } from "../lib/supabase.js";
 import {
-  CRYPTO_PRODUCTS,
-  cryptoName,
-  cryptoUnit,
+  formatUsd,
   formatXof,
-  isCrypto,
-  isLegacyBtcRate,
   parseAmount,
+  resolveXofPerUsd,
 } from "../lib/payout.js";
 
 const STATUS_LABEL = {
@@ -46,11 +43,7 @@ function ratesToDraft(rates) {
     steam: { ...rates.steam },
     pcs: { ...rates.pcs },
     transcash: { ...rates.transcash },
-    btc: rates.btc ?? "",
-    eth: rates.eth ?? "",
-    sol: rates.sol ?? "",
-    doge: rates.doge ?? "",
-    usdt: rates.usdt ?? "",
+    xofPerUsd: resolveXofPerUsd(rates),
   };
 }
 
@@ -66,7 +59,7 @@ function MaskedCode({ code }) {
   );
 }
 
-export default function AdminView({ rates, setRates, livePrices, legacyBtcIgnored }) {
+export default function AdminView({ rates, setRates, livePrices }) {
   const [ready, setReady] = useState(() => !supabase);
   const [authed, setAuthed] = useState(false);
   const [email, setEmail] = useState("");
@@ -134,7 +127,7 @@ export default function AdminView({ rates, setRates, livePrices, legacyBtcIgnore
     let active = true;
     supabase
       .from("transactions")
-      .select("ref,product,country,denomination,crypto_amount,payout,pay_method,contact,card_code,status,created_at")
+      .select("ref,product,country,denomination,crypto_amount,usd_price,usd_amount,payout,pay_method,contact,card_code,status,created_at")
       .order("created_at", { ascending: false })
       .limit(500)
       .then(({ data, error }) => {
@@ -203,16 +196,11 @@ export default function AdminView({ rates, setRates, livePrices, legacyBtcIgnore
   async function saveRates() {
     const rows = [];
     let invalid = false;
-    let legacy = false;
     const take = (product, countryCode, raw) => {
       if (raw === "" || raw == null) return;
       const value = typeof raw === "number" ? raw : parseAmount(String(raw));
       if (!Number.isFinite(value) || value <= 0) {
         invalid = true;
-        return;
-      }
-      if (product === "btc" && isLegacyBtcRate(value)) {
-        legacy = true;
         return;
       }
       rows.push({ product, country_code: countryCode, rate: value });
@@ -221,12 +209,7 @@ export default function AdminView({ rates, setRates, livePrices, legacyBtcIgnore
     for (const country of STEAM_COUNTRIES) take("steam", country.code, draft.steam?.[country.code]);
     take("pcs", "EUR", draft.pcs?.EUR);
     take("transcash", "EUR", draft.transcash?.EUR);
-    for (const product of CRYPTO_PRODUCTS) take(product, "", draft[product]);
-
-    if (legacy) {
-      showToast("Le taux Bitcoin doit être le nombre de XOF pour 1 BTC.");
-      return;
-    }
+    take("usd", "USD", draft.xofPerUsd);
     if (invalid) {
       showToast("Certains taux ne sont pas des nombres valides.");
       return;
@@ -247,7 +230,7 @@ export default function AdminView({ rates, setRates, livePrices, legacyBtcIgnore
     }
     const next = structuredClone(rates);
     for (const row of rows) {
-      if (isCrypto(row.product)) next[row.product] = row.rate;
+      if (row.product === "usd") next.usd = row.rate;
       else next[row.product] = { ...next[row.product], [row.country_code]: row.rate };
     }
     setRates(next);
@@ -369,6 +352,8 @@ export default function AdminView({ rates, setRates, livePrices, legacyBtcIgnore
                     {row.country ? ` · ${row.country}` : ""}
                     {row.denomination ? ` · ${row.denomination}` : ""}
                     {row.crypto_amount ? ` · ${row.crypto_amount} ${row.product?.toUpperCase()}` : ""}
+                    {row.usd_price ? ` · cours ${formatUsd(row.usd_price)} $` : ""}
+                    {row.usd_amount ? ` · ${formatUsd(row.usd_amount)} $` : ""}
                   </p>
                   <p className="muted">{row.pay_method} · {row.contact}</p>
                   {row.card_code ? <MaskedCode code={row.card_code} /> : null}
@@ -393,16 +378,11 @@ export default function AdminView({ rates, setRates, livePrices, legacyBtcIgnore
         </section>
       ) : (
         <section aria-labelledby="rates-heading">
-          <h2 id="rates-heading">Taux en XOF pour 1 unité</h2>
+          <h2 id="rates-heading">Taux</h2>
           <p className="hint">
-            Un taux enregistré est versé en priorité. Le cours CoinGecko ne sert que s'il n'y a pas de taux valide.
-            Laissez un champ vide pour conserver la valeur déjà enregistrée.
+            Cartes : F CFA pour 1 unité de la devise de la carte.
+            Cryptos : un seul taux, F CFA pour 1 $. Laissez un champ vide pour conserver la valeur déjà enregistrée.
           </p>
-          {legacyBtcIgnored ? (
-            <p className="form-error" role="alert">
-              L'ancien taux Bitcoin (XOF pour 1 USD) a été ignoré. Saisissez le nombre de XOF versés pour 1 BTC.
-            </p>
-          ) : null}
           <div className="actions">
             <div className="chip-row" role="group" aria-label="Famille de taux">
               {RATE_TABS.map(([id, label]) => (
@@ -457,26 +437,24 @@ export default function AdminView({ rates, setRates, livePrices, legacyBtcIgnore
             </div>
           ) : null}
           {rateProduct === "crypto" ? (
-            <div className="card crypto-fields">
-              {CRYPTO_PRODUCTS.map((product) => (
-                <div key={product}>
-                  <label htmlFor={`rate-${product}`}>
-                    {cryptoName(product)} — XOF pour 1 {cryptoUnit(product)}
-                  </label>
-                  <input
-                    id={`rate-${product}`}
-                    className="input"
-                    inputMode="decimal"
-                    value={draft[product] ?? ""}
-                    onChange={(event) => setDraft((current) => ({ ...current, [product]: event.target.value }))}
-                  />
-                  {livePrices?.[product] ? (
-                    <p className="hint">Cours CoinGecko : {formatXof(livePrices[product])} XOF pour 1 {cryptoUnit(product)}.</p>
-                  ) : (
-                    <p className="hint">Cours CoinGecko indisponible pour le moment.</p>
-                  )}
-                </div>
-              ))}
+            <div className="card">
+              <label htmlFor="rate-usd">F CFA pour 1 $</label>
+              <input
+                id="rate-usd"
+                className="input"
+                inputMode="decimal"
+                value={draft.xofPerUsd ?? ""}
+                onChange={(event) => setDraft((current) => ({ ...current, xofPerUsd: event.target.value }))}
+              />
+              <p className="hint">
+                Versement = quantité × cours USD × ce taux.
+                Exemple : 0,0005 BTC × 100 000 $ × 560 = 28 000 F CFA.
+              </p>
+              {livePrices?.btc ? (
+                <p className="hint">Cours BTC actuel : {formatUsd(livePrices.btc)} $.</p>
+              ) : (
+                <p className="hint">Cours BTC indisponible pour le moment.</p>
+              )}
             </div>
           ) : null}
         </section>

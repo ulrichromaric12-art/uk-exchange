@@ -14,6 +14,8 @@ export function validateStep({
   cardCode = "",
   rate = 0,
   payout = 0,
+  usdPrice = 0,
+  xofPerUsd = 0,
 }) {
   if (step === 0) {
     if (!product) {
@@ -46,14 +48,28 @@ export function validateStep({
       if (qty > 1_000_000) {
         return { ok: false, field: "crypto-qty", message: "La quantité saisie est trop élevée." };
       }
+      if (!(usdPrice > 0)) {
+        return {
+          ok: false,
+          field: "crypto-qty",
+          message: "Le cours en dollars est indisponible. L'envoi est bloqué tant que ce cours n'est pas chargé.",
+        };
+      }
+      if (!(xofPerUsd > 0)) {
+        return {
+          ok: false,
+          field: "crypto-qty",
+          message: "Le taux F CFA pour 1 $ n'est pas configuré.",
+        };
+      }
     } else {
       return { ok: false, field: "products", message: "Produit inconnu. Revenez à l'étape précédente." };
     }
 
-    if (!(rate > 0)) {
+    if (!isCrypto(product) && !(rate > 0)) {
       return {
         ok: false,
-        field: isCrypto(product) ? "crypto-qty" : "denoms",
+        field: "denoms",
         message: "Le taux de ce produit est momentanément indisponible. Réessayez dans un instant.",
       };
     }
@@ -68,6 +84,13 @@ export function validateStep({
   }
 
   if (step === 2) {
+    if (isCrypto(product) && !(usdPrice > 0)) {
+      return {
+        ok: false,
+        field: "crypto-qty",
+        message: "Le cours en dollars est indisponible. L'envoi est bloqué tant que ce cours n'est pas chargé.",
+      };
+    }
     if (!payMethod) {
       return { ok: false, field: "pay-methods", message: "Choisissez comment vous souhaitez être payé." };
     }

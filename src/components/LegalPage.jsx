@@ -47,7 +47,7 @@ function Privacy() {
       <p>
         Les données sont hébergées dans Supabase (base de données et authentification) et l'application
         est servie par Vercel. Ces prestataires peuvent traiter les données pour le compte de {LEGAL_ENTITY.name}.
-        Les cours crypto sont demandés à CoinGecko sans y envoyer vos coordonnées ni vos codes.
+        Les cours crypto en dollars sont demandés à CoinGecko, ou à Binance si CoinGecko ne répond pas, sans y envoyer vos coordonnées ni vos codes.
         Les données ne sont pas vendues.
       </p>
       <p>
@@ -93,10 +93,9 @@ function Terms() {
       <h2>Taux et validation</h2>
       <p>
         Le taux affiché est indicatif jusqu'à la validation de la demande. Le versement retenu
-        est celui confirmé au moment de l'envoi, exprimé en XOF. Pour les cryptos, vous indiquez
-        une quantité : le taux est un nombre de XOF pour 1 unité. S'il existe un taux enregistré
-        par l'opérateur, c'est celui-là qui s'applique. Sinon, le cours CoinGecko contre le XOF
-        est utilisé et marqué comme cours en direct.
+        est celui confirmé au moment de l'envoi, exprimé en F CFA. Pour une crypto, vous indiquez
+        une quantité. Elle est convertie en dollars au cours du marché, puis en F CFA avec le taux
+        « F CFA pour 1 $ » fixé par l'opérateur.
       </p>
       <p>
         Une demande peut être refusée, par exemple si le code est invalide ou si le cours a trop varié.

@@ -1,15 +1,17 @@
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
-import { COINGECKO_PRICE_URL, PRICE_REFRESH_MS } from "./config.js";
+import { PRICE_REFRESH_MS } from "./config.js";
 import { DEFAULT_RATES } from "./data/catalog.js";
 import { useRoute } from "./lib/route.js";
 import { isSupabaseConfigured, supabase } from "./lib/supabase.js";
 import {
   describeQuote,
   emptyLivePrices,
+  formatUsd,
   formatXof,
   liveFeedStatus,
+  loadMarketPrices,
   mergeRateRows,
-  parseCoinGeckoPrices,
+  resolveXofPerUsd,
 } from "./lib/payout.js";
 import ClientFlow from "./components/ClientFlow.jsx";
 import LegalPage from "./components/LegalPage.jsx";
@@ -27,11 +29,11 @@ const FEED_LABEL = {
 export default function App() {
   const { path, onLinkClick } = useRoute();
   const [rates, setRates] = useState(DEFAULT_RATES);
-  const [legacyBtcIgnored, setLegacyBtcIgnored] = useState(false);
   const [ratesNote, setRatesNote] = useState(() => (
     isSupabaseConfigured ? "" : "Configuration Supabase manquante. Les taux par défaut sont affichés."
   ));
   const [livePrices, setLivePrices] = useState(emptyLivePrices);
+  const [priceSources, setPriceSources] = useState({});
   const [feedChecked, setFeedChecked] = useState(false);
 
   useEffect(() => {
@@ -59,7 +61,6 @@ export default function App() {
         }
         const merged = mergeRateRows(DEFAULT_RATES, data);
         setRates(merged.rates);
-        setLegacyBtcIgnored(merged.legacyBtcIgnored);
         setRatesNote("");
       });
     return () => {
@@ -70,18 +71,11 @@ export default function App() {
   useEffect(() => {
     let active = true;
     const load = async () => {
-      try {
-        const response = await fetch(COINGECKO_PRICE_URL);
-        if (!response.ok) throw new Error(String(response.status));
-        const body = await response.json();
-        if (!active) return;
-        setLivePrices(parseCoinGeckoPrices(body));
-      } catch {
-        if (!active) return;
-        setLivePrices(emptyLivePrices());
-      } finally {
-        if (active) setFeedChecked(true);
-      }
+      const result = await loadMarketPrices();
+      if (!active) return;
+      setLivePrices(result.prices);
+      setPriceSources(result.sources);
+      setFeedChecked(true);
     };
     load();
     const timer = window.setInterval(load, PRICE_REFRESH_MS);
@@ -92,17 +86,18 @@ export default function App() {
   }, []);
 
   const feed = liveFeedStatus(livePrices, feedChecked);
+  const xofPerUsd = resolveXofPerUsd(rates);
   const tickerItems = useMemo(() => {
     const cryptoItem = (product, label) => {
-      const quote = describeQuote({ product, rates, livePrices });
+      const price = livePrices?.[product];
       return {
         label,
-        value: quote.rate > 0 ? `${formatXof(quote.rate)} XOF` : "Indisponible",
-        live: quote.live,
+        value: price > 0 ? `${formatUsd(price)} $` : "Indisponible",
+        live: price > 0,
       };
     };
     const cardItem = (label, product, countryCode, multiplier) => {
-      const quote = describeQuote({ product, countryCode, rates, livePrices });
+      const quote = describeQuote({ product, countryCode, rates });
       return {
         label,
         value: quote.rate > 0 ? `${formatXof(quote.rate * multiplier)} XOF` : "Indisponible",
@@ -110,11 +105,12 @@ export default function App() {
       };
     };
     return [
-      cryptoItem("btc", "BTC/XOF"),
-      cryptoItem("usdt", "USDT/XOF"),
-      cryptoItem("eth", "ETH/XOF"),
-      cryptoItem("sol", "SOL/XOF"),
-      cryptoItem("doge", "DOGE/XOF"),
+      { label: "F CFA/$", value: `${formatXof(xofPerUsd)} F CFA`, live: false },
+      cryptoItem("btc", "BTC/USD"),
+      cryptoItem("eth", "ETH/USD"),
+      cryptoItem("sol", "SOL/USD"),
+      cryptoItem("doge", "DOGE/USD"),
+      cryptoItem("usdt", "USDT/USD"),
       cardItem("iTunes US 100 $", "itunes", "US", 100),
       cardItem("iTunes EU 50 €", "itunes", "EU", 50),
       cardItem("iTunes GB 50 £", "itunes", "GB", 50),
@@ -123,7 +119,7 @@ export default function App() {
       cardItem("PCS 100 €", "pcs", undefined, 100),
       cardItem("Transcash 100 €", "transcash", undefined, 100),
     ];
-  }, [rates, livePrices]);
+  }, [rates, livePrices, xofPerUsd]);
 
   const known = ["/", "/confidentialite", "/conditions", "/admin"].includes(path);
 
@@ -142,7 +138,14 @@ export default function App() {
       <Ticker items={tickerItems} />
       <main id="contenu">
         {path === "/" && ratesNote ? <p className="page banner" role="status">{ratesNote}</p> : null}
-        {path === "/" ? <ClientFlow rates={rates} livePrices={livePrices} /> : null}
+        {path === "/" ? (
+          <ClientFlow
+            rates={rates}
+            livePrices={livePrices}
+            priceSources={priceSources}
+            feedChecked={feedChecked}
+          />
+        ) : null}
         {path === "/confidentialite" || path === "/conditions" ? <LegalPage kind={path === "/confidentialite" ? "privacy" : "terms"} /> : null}
         {path === "/admin" ? (
           <Suspense fallback={<p className="page status" role="status">Chargement de l'administration…</p>}>
@@ -150,7 +153,6 @@ export default function App() {
               rates={rates}
               setRates={setRates}
               livePrices={livePrices}
-              legacyBtcIgnored={legacyBtcIgnored}
             />
           </Suspense>
         ) : null}

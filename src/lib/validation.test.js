@@ -42,9 +42,23 @@ describe("validateStep", () => {
       payMethod: { id: "orange", name: "Orange Money" },
       contact: "0701020304",
       cardCode: "",
-      rate: 36_000_000,
-      payout: 360_000,
+      usdPrice: 100_000,
+      xofPerUsd: 560,
+      payout: 28_000,
     });
     expect(result.ok).toBe(true);
+  });
+
+  it("bloque une crypto sans cours USD", () => {
+    const result = validateStep({
+      step: 1,
+      product: "btc",
+      cryptoAmt: "0,0005",
+      usdPrice: null,
+      xofPerUsd: 560,
+      payout: 0,
+    });
+    expect(result.ok).toBe(false);
+    expect(result.message).toMatch(/dollars/i);
   });
 });

@@ -8,9 +8,13 @@ import {
   cryptoName,
   cryptoUnit,
   describeQuote,
+  formatUsd,
   formatXof,
   isCrypto,
   parseAmount,
+  PRICE_SOURCE_LABEL,
+  quoteCrypto,
+  resolveXofPerUsd,
 } from "../lib/payout.js";
 import { genRef } from "../lib/refs.js";
 import { validateStep } from "../lib/validation.js";
@@ -35,7 +39,7 @@ function normalizeSearch(value) {
   return value.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
 }
 
-export default function ClientFlow({ rates, livePrices }) {
+export default function ClientFlow({ rates, livePrices, priceSources, feedChecked }) {
   const [step, setStep] = useState(0);
   const [category, setCategory] = useState("gift");
   const [product, setProduct] = useState(null);
@@ -60,17 +64,21 @@ export default function ClientFlow({ rates, livePrices }) {
   const other = OTHER_PRODUCTS.find((item) => item.id === product);
   const symbol = country?.symbol || other?.symbol || "€";
   const denoms = country?.denominations || other?.denominations || [];
-  const quote = product
-    ? describeQuote({ product, countryCode: country?.code, rates, livePrices, symbol })
+  const quote = product && !isCrypto(product)
+    ? describeQuote({ product, countryCode: country?.code, rates, symbol })
     : null;
-  const payout = product
-    ? calcPayout({
-        product,
-        rate: quote.rate,
-        quantity: cryptoAmt,
-        denomination: denom,
-      })
-    : 0;
+  const xofPerUsd = resolveXofPerUsd(rates);
+  const usdPrice = isCrypto(product) ? livePrices?.[product] : null;
+  const priceSource = isCrypto(product) ? priceSources?.[product] : null;
+  const cryptoQuote = isCrypto(product)
+    ? quoteCrypto({ quantity: cryptoAmt, usdPrice, xofPerUsd })
+    : null;
+  const payout = isCrypto(product)
+    ? cryptoQuote.payout
+    : product
+      ? calcPayout({ product, rate: quote?.rate, denomination: denom })
+      : 0;
+  const cryptoBlocked = isCrypto(product) && !(usdPrice > 0);
 
   function fail(result) {
     setError(result.message);
@@ -128,6 +136,8 @@ export default function ClientFlow({ rates, livePrices }) {
       cardCode,
       rate: quote?.rate,
       payout,
+      usdPrice,
+      xofPerUsd,
     });
     if (!result.ok) {
       fail(result);
@@ -144,12 +154,15 @@ export default function ClientFlow({ rates, livePrices }) {
     setLoading(true);
     clearError();
     const ref = genRef();
+    const quantity = isCrypto(product) ? parseAmount(cryptoAmt) : null;
     const { error: insertError } = await supabase.from("transactions").insert({
       ref,
       product,
       country: country?.name ?? null,
       denomination: isCrypto(product) ? null : denom,
-      crypto_amount: isCrypto(product) ? parseAmount(cryptoAmt) : null,
+      crypto_amount: quantity,
+      usd_price: isCrypto(product) ? usdPrice : null,
+      usd_amount: isCrypto(product) ? cryptoQuote.usdAmount : null,
       payout,
       pay_method: payMethod.name,
       contact: contact.trim(),
@@ -181,6 +194,8 @@ export default function ClientFlow({ rates, livePrices }) {
       cryptoAmt,
       rate: quote?.rate ?? 0,
       payout,
+      usdPrice,
+      xofPerUsd,
     });
     if (!result.ok) {
       fail(result);
@@ -258,14 +273,16 @@ export default function ClientFlow({ rates, livePrices }) {
                 <legend className="sr-only">{category === "gift" ? "Cartes cadeaux" : "Cryptomonnaies"}</legend>
                 <div className="product-grid">
                   {cards.map((item) => {
-                    const itemQuote = describeQuote({ product: item.id, rates, livePrices });
+                    const market = livePrices?.[item.id];
                     const meta = item.id === "itunes"
                       ? `${ITUNES_COUNTRIES.length} pays`
                       : item.id === "steam"
                         ? `${STEAM_COUNTRIES.length} pays`
                         : item.id === "pcs" || item.id === "transcash"
                           ? "Euros"
-                          : itemQuote.text;
+                          : market > 0
+                            ? `${formatUsd(market)} $ / ${cryptoUnit(item.id)}`
+                            : "Cours USD indisponible";
                     return (
                       <label className="product-card" key={item.id}>
                         <input
@@ -288,7 +305,7 @@ export default function ClientFlow({ rates, livePrices }) {
                         <span className="product-body">
                           <span className="product-name sg">{item.name}</span>
                           <span className="product-meta">{meta}</span>
-                          {itemQuote.live ? <span className="live-pill">Direct</span> : null}
+                          {market > 0 ? <span className="live-pill">Direct</span> : null}
                         </span>
                       </label>
                     );
@@ -386,19 +403,53 @@ export default function ClientFlow({ rates, livePrices }) {
                     className="input"
                     inputMode="decimal"
                     autoComplete="off"
-                    placeholder={product === "btc" ? "Ex. : 0,01" : "Ex. : 100"}
+                    placeholder={product === "btc" ? "Ex. : 0,0005" : "Ex. : 1"}
                     value={cryptoAmt}
                     aria-invalid={errorField === "crypto-qty"}
                     aria-describedby={errorField === "crypto-qty" ? "form-error" : "crypto-hint"}
                     onChange={(event) => setCryptoAmt(event.target.value)}
                   />
                   <p id="crypto-hint" className="hint">
-                    Saisissez la quantité de crypto, pas un montant en dollars.
+                    Saisissez une quantité, par exemple 0,0005 BTC. Elle est convertie en dollars, puis en F CFA.
                   </p>
+                  {!feedChecked ? <p role="status">Chargement du cours en dollars…</p> : null}
+                  {feedChecked && cryptoBlocked ? (
+                    <p className="form-error" role="alert">
+                      Cours USD indisponible. L'envoi est désactivé tant que le prix du marché n'est pas connu.
+                    </p>
+                  ) : null}
                 </div>
               ) : null}
 
-              {payout > 0 ? (
+              {isCrypto(product) && cryptoQuote.available && cryptoQuote.quantity > 0 ? (
+                <div className="quote" aria-live="polite">
+                  <div className="quote-row">
+                    <span className="muted">Cours utilisé</span>
+                    <span>
+                      {formatUsd(cryptoQuote.usdPrice)} $ / {cryptoUnit(product)}
+                      {priceSource ? <span className="live-pill">Direct</span> : null}
+                    </span>
+                  </div>
+                  <div className="quote-row">
+                    <span className="muted">Source</span>
+                    <span>{PRICE_SOURCE_LABEL[priceSource] || "Marché"}</span>
+                  </div>
+                  <div className="quote-row">
+                    <span className="muted">Valeur en dollars</span>
+                    <span>{formatUsd(cryptoQuote.usdAmount)} $</span>
+                  </div>
+                  <div className="quote-row">
+                    <span className="muted">Taux</span>
+                    <span>{formatXof(cryptoQuote.xofPerUsd)} F CFA pour 1 $</span>
+                  </div>
+                  <div className="quote-row">
+                    <span className="muted">Vous recevez</span>
+                    <span className="quote-total sg">{formatXof(cryptoQuote.payout)} F CFA</span>
+                  </div>
+                </div>
+              ) : null}
+
+              {!isCrypto(product) && payout > 0 ? (
                 <div className="quote" aria-live="polite">
                   <div className="quote-row">
                     <span className="muted">Taux appliqué</span>
@@ -491,8 +542,23 @@ export default function ClientFlow({ rates, livePrices }) {
                       <span className="muted">Montant</span>
                       <span>{isCrypto(product) ? `${cryptoAmt} ${cryptoUnit(product)}` : `${symbol}${denom}`}</span>
                     </div>
+                    {isCrypto(product) ? (
+                      <>
+                        <div className="summary-row">
+                          <span className="muted">Cours</span>
+                          <span>{usdPrice > 0 ? `${formatUsd(usdPrice)} $ / ${cryptoUnit(product)}` : "Indisponible"}</span>
+                        </div>
+                        <div className="summary-row">
+                          <span className="muted">Valeur</span>
+                          <span>{cryptoQuote.usdAmount > 0 ? `${formatUsd(cryptoQuote.usdAmount)} $` : "—"}</span>
+                        </div>
+                      </>
+                    ) : null}
                     <div className="summary-row"><span className="muted">Via</span><span>{payMethod.name}</span></div>
-                    <div className="summary-row"><span className="muted">Vous recevez</span><span className="gold">{formatXof(payout)} XOF</span></div>
+                    <div className="summary-row">
+                      <span className="muted">Vous recevez</span>
+                      <span className="gold">{formatXof(payout)} {isCrypto(product) ? "F CFA" : "XOF"}</span>
+                    </div>
                   </div>
                 </div>
               ) : null}
@@ -513,7 +579,12 @@ export default function ClientFlow({ rates, livePrices }) {
                 Retour
               </button>
             ) : <span />}
-            <button type="submit" className="btn btn-gold" disabled={loading} aria-describedby={error ? "form-error" : undefined}>
+            <button
+              type="submit"
+              className="btn btn-gold"
+              disabled={loading || (step >= 1 && cryptoBlocked)}
+              aria-describedby={error ? "form-error" : undefined}
+            >
               {loading ? "Envoi…" : step === 2 ? "Confirmer" : "Continuer"}
             </button>
           </div>

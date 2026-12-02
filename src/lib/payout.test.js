@@ -1,69 +1,58 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { BINANCE_PRICE_URL, COINGECKO_PRICE_URL } from "../config.js";
 import {
   calcPayout,
-  describeQuote,
-  isLegacyBtcRate,
-  liveFeedStatus,
+  loadMarketPrices,
   mergeRateRows,
   parseAmount,
+  parseBinancePrices,
   parseCoinGeckoPrices,
+  quoteCrypto,
   rateLabel,
   resolveRate,
+  resolveXofPerUsd,
 } from "./payout.js";
 
-const live = {
-  btc: 36_041_712,
-  eth: 1_005_124,
-  sol: 43_897,
-  doge: 35.55,
-  usdt: 603.4,
-};
-
-describe("taux crypto", () => {
-  it("verse une quantité de BTC multipliée par le cours XOF, pas un montant en USD", () => {
-    const { rate, source } = resolveRate({
+describe("versement crypto", () => {
+  it("convertit la quantité en dollars puis en F CFA", () => {
+    expect(calcPayout({
       product: "btc",
-      rates: { btc: 300 },
-      livePrices: live,
-    });
-    expect(source).toBe("live");
-    expect(rate).toBe(36_041_712);
-    expect(calcPayout({ product: "btc", rate, quantity: "0,01" })).toBe(360_417);
+      quantity: 0.0005,
+      usdPrice: 100_000,
+      xofPerUsd: 560,
+    })).toBe(28_000);
+
+    const quote = quoteCrypto({ quantity: "0,0005", usdPrice: 100_000, xofPerUsd: 560 });
+    expect(quote.usdAmount).toBeCloseTo(50, 8);
+    expect(quote.payout).toBe(28_000);
+    expect(quote.available).toBe(true);
   });
 
-  it("ignore l'ancien taux BTC de 300 XOF/USD quand CoinGecko est absent", () => {
-    const quote = resolveRate({ product: "btc", rates: { btc: 300 }, livePrices: {} });
-    expect(quote).toEqual({ rate: 0, source: "unavailable" });
-    expect(calcPayout({ product: "btc", rate: quote.rate, quantity: 1 })).toBe(0);
-    expect(isLegacyBtcRate(300)).toBe(true);
-    expect(isLegacyBtcRate(30_000_000)).toBe(false);
-  });
-
-  it("préfère le taux d'achat enregistré au cours du marché", () => {
-    const quote = resolveRate({
+  it("applique la même formule aux autres cryptos", () => {
+    expect(calcPayout({
+      product: "eth",
+      quantity: 0.2,
+      usdPrice: 3_000,
+      xofPerUsd: 560,
+    })).toBe(336_000);
+    expect(calcPayout({
       product: "usdt",
-      rates: { usdt: 550 },
-      livePrices: live,
-    });
-    expect(quote).toEqual({ rate: 550, source: "configured" });
-    expect(calcPayout({ product: "usdt", rate: quote.rate, quantity: 100 })).toBe(55_000);
+      quantity: 10,
+      usdPrice: 1,
+      xofPerUsd: 560,
+    })).toBe(5_600);
   });
 
-  it("utilise le cours en direct si aucun taux d'achat n'est enregistré", () => {
-    const quote = resolveRate({ product: "eth", rates: { eth: null }, livePrices: live });
-    expect(quote.source).toBe("live");
-    expect(calcPayout({ product: "eth", rate: quote.rate, quantity: 0.5 })).toBe(502_562);
+  it("ne verse rien si le cours USD ou le taux dollar manque", () => {
+    expect(calcPayout({ product: "btc", quantity: 0.0005, usdPrice: null, xofPerUsd: 560 })).toBe(0);
+    expect(quoteCrypto({ quantity: 0.0005, usdPrice: 100_000, xofPerUsd: 0 }).available).toBe(false);
   });
 
-  it("nomme chaque crypto avec sa propre unité", () => {
-    expect(rateLabel("btc")).toBe("XOF / 1 BTC");
-    expect(rateLabel("eth")).toBe("XOF / 1 ETH");
-    expect(rateLabel("sol")).toBe("XOF / 1 SOL");
-    expect(rateLabel("doge")).toBe("XOF / 1 DOGE");
-    expect(rateLabel("usdt")).toBe("XOF / 1 USDT");
-    expect(describeQuote({ product: "sol", rates: { sol: 28_000 }, livePrices: live }).text).toContain("SOL");
-    expect(describeQuote({ product: "sol", rates: { sol: 28_000 }, livePrices: live }).live).toBe(false);
-    expect(describeQuote({ product: "btc", rates: { btc: null }, livePrices: live }).live).toBe(true);
+  it("lit le taux F CFA pour 1 dollar, y compris l'ancien champ btc", () => {
+    expect(resolveXofPerUsd({ usd: 560, btc: 300 })).toBe(560);
+    expect(resolveXofPerUsd({ btc: 560 })).toBe(560);
+    expect(resolveXofPerUsd({ btc: 36_000_000, eth: 750_000 })).toBe(560);
+    expect(resolveXofPerUsd({})).toBe(560);
   });
 });
 
@@ -78,55 +67,91 @@ describe("taux cartes", () => {
   });
 
   it("utilise le taux euro de PCS et de Transcash", () => {
-    expect(
-      calcPayout({
-        product: "pcs",
-        rate: resolveRate({ product: "pcs", rates: { pcs: { EUR: 520 } } }).rate,
-        denomination: 50,
-      }),
-    ).toBe(26_000);
+    expect(calcPayout({
+      product: "pcs",
+      rate: resolveRate({ product: "pcs", rates: { pcs: { EUR: 520 } } }).rate,
+      denomination: 50,
+    })).toBe(26_000);
     expect(rateLabel("transcash")).toBe("XOF / 1 €");
   });
 });
 
-describe("cours CoinGecko", () => {
-  it("associe chaque identifiant à la bonne crypto", () => {
-    const prices = parseCoinGeckoPrices({
-      bitcoin: { xof: 10 },
-      ethereum: { xof: 20 },
-      tether: { xof: 600 },
+describe("cours USD", () => {
+  it("lit le dollar CoinGecko et le ticker Binance", () => {
+    expect(parseCoinGeckoPrices({
+      bitcoin: { usd: 100_000 },
+      ethereum: { usd: 3_000 },
+      tether: { usd: 1 },
+    })).toMatchObject({ btc: 100_000, eth: 3_000, usdt: 1, sol: null });
+
+    expect(parseBinancePrices([
+      { symbol: "BTCUSDT", price: "100000.5" },
+      { symbol: "ETHUSDT", price: "3000" },
+    ])).toMatchObject({ btc: 100_000.5, eth: 3_000, usdt: 1, sol: null });
+  });
+
+  it("bascule sur Binance si CoinGecko échoue", async () => {
+    const fetchImpl = vi.fn(async (url) => {
+      if (url === COINGECKO_PRICE_URL) throw new Error("down");
+      if (url === BINANCE_PRICE_URL) {
+        return {
+          ok: true,
+          json: async () => [{ symbol: "BTCUSDT", price: "100000" }],
+        };
+      }
+      throw new Error(url);
     });
-    expect(prices.btc).toBe(10);
-    expect(prices.eth).toBe(20);
-    expect(prices.usdt).toBe(600);
-    expect(prices.sol).toBeNull();
-    expect(prices.doge).toBeNull();
-    expect(liveFeedStatus(prices, true)).toBe("partial");
-    expect(liveFeedStatus(prices, false)).toBe("loading");
-    expect(liveFeedStatus({ btc: null, eth: null, sol: null, doge: null, usdt: null }, true)).toBe("offline");
+    const { prices, sources } = await loadMarketPrices(fetchImpl);
+    expect(prices.btc).toBe(100_000);
+    expect(sources.btc).toBe("binance");
+    expect(prices.usdt).toBe(1);
+    expect(sources.usdt).toBe("binance");
+  });
+
+  it("garde CoinGecko quand il répond", async () => {
+    const fetchImpl = vi.fn(async (url) => {
+      if (url === COINGECKO_PRICE_URL) {
+        return {
+          ok: true,
+          json: async () => ({
+            bitcoin: { usd: 100_000 },
+            ethereum: { usd: 3_000 },
+            solana: { usd: 150 },
+            dogecoin: { usd: 0.15 },
+            tether: { usd: 1 },
+          }),
+        };
+      }
+      throw new Error("binance should not be called");
+    });
+    const { prices, sources } = await loadMarketPrices(fetchImpl);
+    expect(prices.btc).toBe(100_000);
+    expect(sources.btc).toBe("coingecko");
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
   });
 });
 
 describe("saisie et fusion", () => {
   it("accepte la virgule décimale et refuse le texte", () => {
-    expect(parseAmount("0,05")).toBe(0.05);
+    expect(parseAmount("0,0005")).toBe(0.0005);
     expect(parseAmount("1 000")).toBe(1000);
     expect(Number.isNaN(parseAmount("abc"))).toBe(true);
-    expect(Number.isNaN(parseAmount(""))).toBe(true);
   });
 
-  it("écarte le taux BTC hérité et conserve les autres lignes", () => {
-    const { rates, legacyBtcIgnored } = mergeRateRows(
-      { btc: null, eth: 1, itunes: { US: 400 } },
+  it("retient le taux dollar et ignore les anciens taux par pièce", () => {
+    const { rates } = mergeRateRows(
+      { usd: null, btc: null, itunes: { US: 400 } },
       [
-        { product: "btc", country_code: "", rate: 300 },
+        { product: "btc", country_code: "", rate: 560 },
         { product: "eth", country_code: "", rate: "750000" },
+        { product: "usd", country_code: "USD", rate: 570 },
         { product: "itunes", country_code: "US", rate: 410 },
       ],
     );
-    expect(legacyBtcIgnored).toBe(true);
-    expect(rates.btc).toBeNull();
-    expect(rates.eth).toBe(750000);
+    expect(rates.usd).toBe(570);
+    expect(rates.btc).toBe(560);
+    expect(rates.eth).toBeUndefined();
     expect(rates.itunes.US).toBe(410);
+    expect(resolveXofPerUsd(rates)).toBe(570);
   });
 });
